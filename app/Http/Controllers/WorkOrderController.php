@@ -9,6 +9,7 @@ use App\Models\WorkOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -28,9 +29,14 @@ class WorkOrderController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->latest();
 
+        $spareparts = Schema::hasTable('spareparts')
+            ? Sparepart::orderBy('name')->get()
+            : collect();
+
         return view('work-orders.queue', [
             'workOrders' => $query->paginate(15)->withQueryString(),
             'mechanics' => Mechanic::orderBy('name')->get(),
+            'spareparts' => $spareparts,
         ]);
     }
 
@@ -38,10 +44,14 @@ class WorkOrderController extends Controller
     {
         $workOrder->load(['mechanic', 'services', 'parts']);
 
+        $spareparts = Schema::hasTable('spareparts')
+            ? Sparepart::orderBy('name')->get()
+            : collect();
+
         return view('work-orders.show', [
             'workOrder' => $workOrder,
             'serviceTypes' => ServiceType::orderBy('name')->get(),
-            'spareparts' => Sparepart::orderBy('name')->get(),
+            'spareparts' => $spareparts,
             'mechanics' => Mechanic::orderBy('name')->get(),
         ]);
     }
@@ -102,6 +112,12 @@ class WorkOrderController extends Controller
     public function addPart(Request $request, WorkOrder $workOrder): RedirectResponse
     {
         $this->ensureEditable($workOrder);
+
+        if (! Schema::hasTable('spareparts')) {
+            return back()->withErrors([
+                'sparepart_id' => 'Tabel spareparts belum tersedia. Jalankan migrasi inventory terlebih dahulu.',
+            ]);
+        }
 
         $validated = $request->validate([
             'sparepart_id' => ['required', 'exists:spareparts,id'],
@@ -188,7 +204,6 @@ class WorkOrderController extends Controller
         $totalAmount = $serviceSubtotal + $partsSubtotal;
 
         $rate = (float) ($workOrder->mechanic->commission_rate ?? 0);
-        // Jika commission_rate disimpan sebagai persen (misal 10 untuk 10%), bagi 100
         $commission = round($serviceSubtotal * ($rate / 100), 2);
 
         $workOrder->update([
