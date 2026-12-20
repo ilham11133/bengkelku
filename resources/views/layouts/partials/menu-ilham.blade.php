@@ -14,8 +14,9 @@
   </a>
 </li>
 <li class="menu-item {{ request()->routeIs('service-types.*') ? 'active' : '' }}">
-  <a href="#" class="menu-link">
+  <a href="{{ route('service-types.index') }}" class="menu-link">
     <i class="menu-icon bx bx-wrench"></i>
     <div>Jenis Jasa Servis</div>
   </a>
 </li>
+
