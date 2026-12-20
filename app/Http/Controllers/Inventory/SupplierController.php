@@ -1,65 +1,79 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Models\Supplier;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class SupplierController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(): View
     {
-        //
+        $suppliers = Supplier::withCount('spareparts')
+            ->latest()
+            ->paginate(10);
+
+        return view('inventory.suppliers.index', compact('suppliers'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): View
     {
-        //
+        return view('inventory.suppliers.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'address' => ['nullable', 'string'],
+        ]);
+
+        Supplier::create($validated);
+
+        return redirect()
+            ->route('inventory.suppliers.index')
+            ->with('success', 'Supplier berhasil ditambahkan.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function show(Supplier $supplier): View
     {
-        //
+        $supplier->load('spareparts');
+
+        return view('inventory.suppliers.show', compact('supplier'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
+    public function edit(Supplier $supplier): View
     {
-        //
+        return view('inventory.suppliers.edit', compact('supplier'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Supplier $supplier): RedirectResponse
     {
-        //
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'address' => ['nullable', 'string'],
+        ]);
+
+        $supplier->update($validated);
+
+        return redirect()
+            ->route('inventory.suppliers.index')
+            ->with('success', 'Supplier berhasil diperbarui.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
+    public function destroy(Supplier $supplier): RedirectResponse
     {
-        //
+        $supplier->delete();
+
+        return redirect()
+            ->route('inventory.suppliers.index')
+            ->with('success', 'Supplier berhasil dihapus.');
     }
 }
