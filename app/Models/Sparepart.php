@@ -35,6 +35,31 @@ class Sparepart extends Model
         return $this->stock <= $this->min_stock;
     }
 
+    public function getPartCodeAttribute(): ?string
+    {
+        return $this->attributes['code'] ?? null;
+    }
+
+    public function getPurchasePriceAttribute(): float
+    {
+        return (float) ($this->attributes['price'] ?? 0);
+    }
+
+    public function getSellingPriceAttribute(): float
+    {
+        return (float) ($this->attributes['price'] ?? 0);
+    }
+
+    public function getBuyPriceAttribute(): float
+    {
+        return (float) ($this->attributes['price'] ?? 0);
+    }
+
+    public function getSellPriceAttribute(): float
+    {
+        return (float) ($this->attributes['price'] ?? 0);
+    }
+
     public function scopeCriticalStock($query)
     {
         return $query->whereColumn('stock', '<=', 'min_stock');

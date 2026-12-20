@@ -22,8 +22,9 @@ class SparepartController extends Controller
 
         $spareparts = $query->paginate(10)->withQueryString();
         $criticalCount = Sparepart::criticalStock()->count();
+        $lowStockCount = $criticalCount;
 
-        return view('inventory.spareparts.index', compact('spareparts', 'criticalCount'));
+        return view('inventory.spareparts.index', compact('spareparts', 'criticalCount', 'lowStockCount'));
     }
 
     public function create(): View
@@ -35,6 +36,8 @@ class SparepartController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->normalizeInput($request);
+
         $validated = $request->validate([
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
             'code' => ['nullable', 'string', 'max:100', 'unique:spareparts,code'],
@@ -67,6 +70,8 @@ class SparepartController extends Controller
 
     public function update(Request $request, Sparepart $sparepart): RedirectResponse
     {
+        $this->normalizeInput($request, $sparepart);
+
         $validated = $request->validate([
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
             'code' => [
@@ -95,5 +100,31 @@ class SparepartController extends Controller
         return redirect()
             ->route('inventory.spareparts.index')
             ->with('success', 'Sparepart berhasil dihapus.');
+    }
+
+    private function normalizeInput(Request $request, ?Sparepart $sparepart = null): void
+    {
+        $stock = $request->input('stock');
+        $minStock = $request->input('min_stock');
+
+        $code = $request->input('code')
+            ?? $request->input('part_code')
+            ?? $sparepart?->code;
+
+        $price = $request->input('price')
+            ?? $request->input('sell_price')
+            ?? $request->input('selling_price')
+            ?? $request->input('harga_jual')
+            ?? $request->input('buy_price')
+            ?? $request->input('purchase_price')
+            ?? $request->input('harga_beli')
+            ?? $sparepart?->price;
+
+        $request->merge([
+            'code' => is_string($code) ? trim($code) : $code,
+            'stock' => is_string($stock) && preg_match('/^0\d+$/', $stock) ? (int) ltrim($stock, '0') : $stock,
+            'min_stock' => is_string($minStock) && preg_match('/^0\d+$/', $minStock) ? (int) ltrim($minStock, '0') : $minStock,
+            'price' => $price,
+        ]);
     }
 }
