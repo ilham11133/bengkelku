@@ -7,10 +7,6 @@
         <a href="{{ route('inventory.purchases.index') }}" class="btn btn-secondary">Kembali</a>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-
     <div class="card mb-3">
         <div class="card-body row g-3">
             <div class="col-md-3"><strong>Supplier:</strong><br>{{ $purchase->supplier->name ?? '-' }}</div>

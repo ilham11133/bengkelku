@@ -7,10 +7,6 @@
         <a href="{{ route('inventory.purchases.create') }}" class="btn btn-primary">+ Buat PO Baru</a>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-
     @if ($criticalParts->isNotEmpty())
         <div class="alert alert-warning">
             <strong>Peringatan Stok Kritis ({{ $criticalParts->count() }} item):</strong>
