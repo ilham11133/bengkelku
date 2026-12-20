@@ -3,63 +3,128 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Models\Sparepart;
+use App\Models\Supplier;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class SparepartController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request): View
     {
-        //
+        $query = Sparepart::with('supplier')->latest();
+
+        if ($request->boolean('critical')) {
+            $query->criticalStock();
+        }
+
+        $spareparts = $query->paginate(10)->withQueryString();
+        $criticalCount = Sparepart::criticalStock()->count();
+        $lowStockCount = $criticalCount;
+
+        return view('inventory.spareparts.index', compact('spareparts', 'criticalCount', 'lowStockCount'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): View
     {
-        //
+        $suppliers = Supplier::orderBy('name')->get();
+
+        return view('inventory.spareparts.create', compact('suppliers'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $this->normalizeInput($request);
+
+        $validated = $request->validate([
+            'supplier_id' => ['nullable', 'exists:suppliers,id'],
+            'code' => ['nullable', 'string', 'max:100', 'unique:spareparts,code'],
+            'name' => ['required', 'string', 'max:255'],
+            'stock' => ['required', 'integer', 'min:0'],
+            'min_stock' => ['required', 'integer', 'min:0'],
+            'price' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        Sparepart::create($validated);
+
+        return redirect()
+            ->route('inventory.spareparts.index')
+            ->with('success', 'Sparepart berhasil ditambahkan.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function show(Sparepart $sparepart): View
     {
-        //
+        $sparepart->load('supplier');
+
+        return view('inventory.spareparts.show', compact('sparepart'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
+    public function edit(Sparepart $sparepart): View
     {
-        //
+        $suppliers = Supplier::orderBy('name')->get();
+
+        return view('inventory.spareparts.edit', compact('sparepart', 'suppliers'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Sparepart $sparepart): RedirectResponse
     {
-        //
+        $this->normalizeInput($request, $sparepart);
+
+        $validated = $request->validate([
+            'supplier_id' => ['nullable', 'exists:suppliers,id'],
+            'code' => [
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('spareparts', 'code')->ignore($sparepart->id),
+            ],
+            'name' => ['required', 'string', 'max:255'],
+            'stock' => ['required', 'integer', 'min:0'],
+            'min_stock' => ['required', 'integer', 'min:0'],
+            'price' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $sparepart->update($validated);
+
+        return redirect()
+            ->route('inventory.spareparts.index')
+            ->with('success', 'Sparepart berhasil diperbarui.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
+    public function destroy(Sparepart $sparepart): RedirectResponse
     {
-        //
+        $sparepart->delete();
+
+        return redirect()
+            ->route('inventory.spareparts.index')
+            ->with('success', 'Sparepart berhasil dihapus.');
+    }
+
+    private function normalizeInput(Request $request, ?Sparepart $sparepart = null): void
+    {
+        $stock = $request->input('stock');
+        $minStock = $request->input('min_stock');
+
+        $code = $request->input('code')
+            ?? $request->input('part_code')
+            ?? $sparepart?->code;
+
+        $price = $request->input('price')
+            ?? $request->input('sell_price')
+            ?? $request->input('selling_price')
+            ?? $request->input('harga_jual')
+            ?? $request->input('buy_price')
+            ?? $request->input('purchase_price')
+            ?? $request->input('harga_beli')
+            ?? $sparepart?->price;
+
+        $request->merge([
+            'code' => is_string($code) ? trim($code) : $code,
+            'stock' => is_string($stock) && preg_match('/^0\d+$/', $stock) ? (int) ltrim($stock, '0') : $stock,
+            'min_stock' => is_string($minStock) && preg_match('/^0\d+$/', $minStock) ? (int) ltrim($minStock, '0') : $minStock,
+            'price' => $price,
+        ]);
     }
 }
