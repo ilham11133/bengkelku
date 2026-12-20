@@ -25,6 +25,7 @@
     <nav>
         <a href="{{ route('inventory.suppliers.index') }}">Suppliers</a>
         <a href="{{ route('inventory.spareparts.index') }}">Spareparts</a>
+        <a href="{{ route('inventory.purchases.index') }}">Purchases</a>
     </nav>
 
     @if (session('success'))
