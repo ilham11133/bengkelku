@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Exports\SparepartStockExport;
 use App\Http\Controllers\Controller;
 use App\Models\Sparepart;
 use App\Models\Supplier;
@@ -10,6 +11,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SparepartController extends Controller
 {
@@ -45,8 +48,12 @@ class SparepartController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'stock' => ['required', 'integer', 'min:0'],
             'min_stock' => ['required', 'integer', 'min:0'],
-            'price' => ['required', 'numeric', 'min:0'],
+            'buy_price' => ['required', 'numeric', 'min:0'],
+            'sell_price' => ['required', 'numeric', 'min:0'],
+            'price' => ['nullable', 'numeric', 'min:0'],
         ]);
+
+        $validated['price'] = $validated['price'] ?? $validated['sell_price'];
 
         Sparepart::create($validated);
 
@@ -84,8 +91,12 @@ class SparepartController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'stock' => ['required', 'integer', 'min:0'],
             'min_stock' => ['required', 'integer', 'min:0'],
-            'price' => ['required', 'numeric', 'min:0'],
+            'buy_price' => ['required', 'numeric', 'min:0'],
+            'sell_price' => ['required', 'numeric', 'min:0'],
+            'price' => ['nullable', 'numeric', 'min:0'],
         ]);
+
+        $validated['price'] = $validated['price'] ?? $validated['sell_price'];
 
         $sparepart->update($validated);
 
@@ -115,6 +126,13 @@ class SparepartController extends Controller
             ->with('success', 'Sparepart berhasil dihapus.');
     }
 
+    public function export(): BinaryFileResponse
+    {
+        $filename = 'stok-sparepart-' . now()->format('Y-m-d') . '.xlsx';
+
+        return Excel::download(new SparepartStockExport(), $filename);
+    }
+
     private function normalizeInput(Request $request, ?Sparepart $sparepart = null): void
     {
         $stock = $request->input('stock');
@@ -124,19 +142,29 @@ class SparepartController extends Controller
             ?? $request->input('part_code')
             ?? $sparepart?->code;
 
-        $price = $request->input('price')
-            ?? $request->input('sell_price')
-            ?? $request->input('selling_price')
-            ?? $request->input('harga_jual')
-            ?? $request->input('buy_price')
+        $buyPrice = $request->input('buy_price')
             ?? $request->input('purchase_price')
             ?? $request->input('harga_beli')
+            ?? $sparepart?->buy_price
+            ?? $sparepart?->price;
+
+        $sellPrice = $request->input('sell_price')
+            ?? $request->input('selling_price')
+            ?? $request->input('harga_jual')
+            ?? $sparepart?->sell_price
+            ?? $sparepart?->price;
+
+        $price = $request->input('price')
+            ?? $sellPrice
+            ?? $buyPrice
             ?? $sparepart?->price;
 
         $request->merge([
             'code' => is_string($code) ? trim($code) : $code,
             'stock' => is_string($stock) && preg_match('/^0\d+$/', $stock) ? (int) ltrim($stock, '0') : $stock,
             'min_stock' => is_string($minStock) && preg_match('/^0\d+$/', $minStock) ? (int) ltrim($minStock, '0') : $minStock,
+            'buy_price' => $buyPrice,
+            'sell_price' => $sellPrice,
             'price' => $price,
         ]);
     }
