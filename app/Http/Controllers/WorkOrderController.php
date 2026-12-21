@@ -40,7 +40,7 @@ class WorkOrderController extends Controller
     {
         return view('work-orders.create', [
             'customers' => Customer::orderBy('name')->get(),
-            'vehicles' => Vehicle::orderBy('license_plate')->get(),
+            'vehicles' => Vehicle::with('customer')->orderBy('license_plate')->get(),
             'serviceTypes' => ServiceType::orderBy('name')->get(),
             'statuses' => self::STATUSES,
         ]);
@@ -96,7 +96,7 @@ class WorkOrderController extends Controller
         return view('work-orders.edit', [
             'workOrder' => $workOrder,
             'customers' => Customer::orderBy('name')->get(),
-            'vehicles' => Vehicle::orderBy('license_plate')->get(),
+            'vehicles' => Vehicle::with('customer')->orderBy('license_plate')->get(),
             'serviceTypes' => ServiceType::orderBy('name')->get(),
             'statuses' => self::STATUSES,
         ]);
@@ -125,9 +125,11 @@ class WorkOrderController extends Controller
             $startedAt = now();
         }
 
-        if ($newStatus === 'done' && ! $completedAt) {
+        if ($newStatus === 'done') {
             $startedAt ??= now();
-            $completedAt = now();
+            $completedAt ??= now();
+        } elseif ($workOrder->status === 'done' && $newStatus !== 'done') {
+            $completedAt = null;
         }
 
         $workOrder->update([
