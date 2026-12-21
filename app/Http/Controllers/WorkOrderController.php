@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\ServiceFinanceReportExport;
 use App\Models\Customer;
 use App\Models\ServiceType;
 use App\Models\Sparepart;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class WorkOrderController extends Controller
 {
@@ -38,6 +41,30 @@ class WorkOrderController extends Controller
             'workOrders' => $workOrders,
             'statuses' => self::STATUSES,
         ]);
+    }
+
+    public function export(Request $request): BinaryFileResponse
+    {
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date'   => ['nullable', 'date', 'after_or_equal:start_date'],
+            'status'     => ['nullable', 'in:' . implode(',', self::STATUSES)],
+        ]);
+
+        $status = $validated['status'] ?? null;
+        $startDate = $validated['start_date'] ?? null;
+        $endDate = $validated['end_date'] ?? null;
+
+        $filename = 'laporan-servis-keuangan-' . now()->format('Y-m-d_His') . '.xlsx';
+
+        return Excel::download(
+            new ServiceFinanceReportExport(
+                status: $status,
+                startDate: $startDate,
+                endDate: $endDate,
+            ),
+            $filename
+        );
     }
 
     public function create(): View
