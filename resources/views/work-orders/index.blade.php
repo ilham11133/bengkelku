@@ -4,9 +4,39 @@
 
 @section('content')
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h4 mb-0">Work Orders</h1>
-        <a href="{{ route('work-orders.create') }}" class="btn btn-primary">Tambah Work Order</a>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form method="GET" action="{{ route('work-orders.export') }}" class="d-flex flex-wrap align-items-center gap-2">
+                @if (request()->filled('status'))
+                    <input type="hidden" name="status" value="{{ request('status') }}">
+                @endif
+
+                <input
+                    type="date"
+                    name="start_date"
+                    value="{{ request('start_date') }}"
+                    class="form-control form-control-sm"
+                    style="width: auto;"
+                    aria-label="Tanggal mulai"
+                >
+                <input
+                    type="date"
+                    name="end_date"
+                    value="{{ request('end_date') }}"
+                    class="form-control form-control-sm"
+                    style="width: auto;"
+                    aria-label="Tanggal akhir"
+                >
+
+                <button type="submit" class="btn btn-success btn-sm">
+                    Export Excel Laporan Servis &amp; Keuangan
+                </button>
+            </form>
+
+            <a href="{{ route('work-orders.create') }}" class="btn btn-primary btn-sm">Tambah Work Order</a>
+        </div>
     </div>
 
     @if (session('success'))
