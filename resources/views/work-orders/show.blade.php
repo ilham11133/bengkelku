@@ -18,11 +18,17 @@
         </div>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
     @endif
 
-    <div class="card">
+    <div class="card mb-4">
         <div class="card-body">
             <dl class="row mb-0">
                 <dt class="col-sm-3">Status</dt>
@@ -63,6 +69,70 @@
                 <dt class="col-sm-3">Selesai</dt>
                 <dd class="col-sm-9">{{ $workOrder->completed_at?->format('d/m/Y H:i') ?? '-' }}</dd>
             </dl>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="h6 mb-0">Sparepart / Item Work Order</h2>
+        </div>
+        <div class="card-body">
+            <form action="{{ route('work-orders.items.store', $workOrder) }}" method="POST" class="row g-2 mb-3">
+                @csrf
+                <div class="col-md-7">
+                    <select name="sparepart_id" class="form-select" required>
+                        <option value="">-- Pilih Sparepart --</option>
+                        @foreach ($spareparts ?? [] as $part)
+                            <option value="{{ $part->id }}" @selected(old('sparepart_id') == $part->id)>
+                                {{ $part->name }} (Stok: {{ $part->stock }} — Rp {{ number_format($part->sell_price, 0, ',', '.') }})
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <input type="number" name="qty" class="form-control" min="1" value="{{ old('qty', 1) }}" required>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Tambah</button>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Sparepart</th>
+                            <th class="text-center">Qty</th>
+                            <th class="text-end">Harga Satuan</th>
+                            <th class="text-end">Subtotal</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($workOrder->items as $item)
+                            <tr>
+                                <td>{{ $item->sparepart->name ?? '-' }}</td>
+                                <td class="text-center">{{ $item->qty }}</td>
+                                <td class="text-end">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
+                                <td class="text-end">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
+                                <td class="text-center">
+                                    <form action="{{ route('work-orders.items.destroy', [$workOrder, $item]) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Hapus item dan kembalikan stok?')">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">Belum ada sparepart pada Work Order ini.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
