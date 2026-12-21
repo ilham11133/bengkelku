@@ -40,7 +40,7 @@ class WorkOrderController extends Controller
     {
         return view('work-orders.create', [
             'customers' => Customer::orderBy('name')->get(),
-            'vehicles' => Vehicle::with('customer')->orderBy('license_plate')->get(),
+            'vehicles' => Vehicle::with('customer')->orderBy('plate_number')->get(),
             'serviceTypes' => ServiceType::orderBy('name')->get(),
             'statuses' => self::STATUSES,
         ]);
@@ -96,7 +96,7 @@ class WorkOrderController extends Controller
         return view('work-orders.edit', [
             'workOrder' => $workOrder,
             'customers' => Customer::orderBy('name')->get(),
-            'vehicles' => Vehicle::with('customer')->orderBy('license_plate')->get(),
+            'vehicles' => Vehicle::with('customer')->orderBy('plate_number')->get(),
             'serviceTypes' => ServiceType::orderBy('name')->get(),
             'statuses' => self::STATUSES,
         ]);
