@@ -3,6 +3,10 @@
 @section('title', 'Edit Work Order')
 
 @section('content')
+@php
+    $hasItems = $workOrder->items()->exists();
+@endphp
+
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h1 class="h4 mb-0">Edit Work Order — {{ $workOrder->code }}</h1>
@@ -41,13 +45,7 @@
                 <option value="">-- Pilih Kendaraan --</option>
                 @foreach ($vehicles as $vehicle)
                     <option value="{{ $vehicle->id }}" @selected(old('vehicle_id', $workOrder->vehicle_id) == $vehicle->id)>
-                        {{ $vehicle->plate_number }}
-                        @if ($vehicle->brand_model)
-                            - {{ $vehicle->brand_model }}
-                        @endif
-                        @if ($vehicle->customer)
-                            ({{ $vehicle->customer->name }})
-                        @endif
+                        {{ $vehicle->plate_number }}@if ($vehicle->brand_model) - {{ $vehicle->brand_model }}@endif @if ($vehicle->customer)({{ $vehicle->customer->name }})@endif
                     </option>
                 @endforeach
             </select>
@@ -90,7 +88,13 @@
             <div class="col-md-6 mb-3">
                 <label for="parts_total" class="form-label">Total Sparepart (Rp)</label>
                 <input type="number" name="parts_total" id="parts_total" min="0"
-                       value="{{ old('parts_total', $workOrder->parts_total) }}" class="form-control" required>
+                       value="{{ old('parts_total', $workOrder->parts_total) }}"
+                       class="form-control" @readonly($hasItems) required>
+                @if ($hasItems)
+                    <div class="form-text">
+                        Otomatis mengikuti subtotal item sparepart di halaman detail. Hapus semua item jika ingin mengisi manual.
+                    </div>
+                @endif
             </div>
         </div>
 
