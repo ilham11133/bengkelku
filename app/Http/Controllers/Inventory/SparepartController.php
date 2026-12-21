@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Inventory;
 use App\Http\Controllers\Controller;
 use App\Models\Sparepart;
 use App\Models\Supplier;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -95,7 +96,19 @@ class SparepartController extends Controller
 
     public function destroy(Sparepart $sparepart): RedirectResponse
     {
-        $sparepart->delete();
+        if ($sparepart->purchaseDetails()->exists()) {
+            return redirect()
+                ->route('inventory.spareparts.index')
+                ->with('error', 'Sparepart tidak bisa dihapus karena sudah memiliki riwayat transaksi PO.');
+        }
+
+        try {
+            $sparepart->delete();
+        } catch (QueryException) {
+            return redirect()
+                ->route('inventory.spareparts.index')
+                ->with('error', 'Sparepart tidak bisa dihapus karena masih digunakan pada data lain.');
+        }
 
         return redirect()
             ->route('inventory.spareparts.index')
