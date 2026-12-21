@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
 use App\Models\PartPurchase;
-use App\Models\PartPurchaseDetail;
 use App\Models\Sparepart;
 use App\Models\Supplier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PartPurchaseController extends Controller
@@ -20,11 +20,12 @@ class PartPurchaseController extends Controller
             ->withCount('details')
             ->latest('purchase_date')
             ->latest('id')
-            ->paginate(15);
+            ->paginate(10);
 
-        $criticalParts = Sparepart::criticalStock()
-            ->with('supplier')
+        $criticalParts = Sparepart::with('supplier')
+            ->criticalStock()
             ->orderBy('stock')
+            ->orderBy('name')
             ->get();
 
         return view('inventory.purchases.index', compact('purchases', 'criticalParts'));
@@ -34,63 +35,86 @@ class PartPurchaseController extends Controller
     {
         $suppliers = Supplier::orderBy('name')->get();
         $spareparts = Sparepart::orderBy('name')->get();
+        $sparepartOptions = $spareparts->map(fn ($p) => [
+            'id' => $p->id,
+            'name' => $p->name,
+            'stock' => $p->stock,
+            'price' => $p->buy_price ?? $p->price ?? 0,
+        ])->values();
+        $suggestedPoNumber = 'PO-' . now()->format('Ymd') . '-' . str_pad((string) (PartPurchase::max('id') + 1), 4, '0', STR_PAD_LEFT);
 
-        return view('inventory.purchases.create', compact('suppliers', 'spareparts'));
+        return view('inventory.purchases.create', compact(
+            'suppliers',
+            'spareparts',
+            'sparepartOptions',
+            'suggestedPoNumber'
+        ));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
-            'po_number' => ['required', 'string', 'max:100', 'unique:part_purchases,po_number'],
+            'po_number' => ['nullable', 'string', 'max:50', Rule::unique('part_purchases', 'po_number')],
             'purchase_date' => ['required', 'date'],
-            'notes' => ['nullable', 'string'],
+            'status' => ['nullable', Rule::in(['draft', 'received'])],
+            'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.sparepart_id' => ['required', 'exists:spareparts,id', 'distinct'],
+            'items.*.sparepart_id' => ['required', 'distinct', 'exists:spareparts,id'],
             'items.*.qty' => ['required', 'integer', 'min:1'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $purchase = DB::transaction(function () use ($validated) {
+        $status = $validated['status'] ?? 'received';
+        $poNumber = $validated['po_number']
+            ?: 'PO-' . now()->format('YmdHis') . '-' . random_int(10, 99);
+
+        $purchase = DB::transaction(function () use ($validated, $status, $poNumber) {
+            $totalAmount = 0;
+
             $purchase = PartPurchase::create([
                 'supplier_id' => $validated['supplier_id'],
-                'po_number' => $validated['po_number'],
+                'po_number' => $poNumber,
                 'purchase_date' => $validated['purchase_date'],
                 'total_amount' => 0,
-                'status' => 'completed',
+                'status' => $status,
                 'notes' => $validated['notes'] ?? null,
             ]);
-
-            $totalAmount = 0;
 
             foreach ($validated['items'] as $item) {
                 $qty = (int) $item['qty'];
                 $unitPrice = (float) $item['unit_price'];
                 $subtotal = round($qty * $unitPrice, 2);
+                $totalAmount += $subtotal;
 
-                PartPurchaseDetail::create([
-                    'part_purchase_id' => $purchase->id,
+                $purchase->details()->create([
                     'sparepart_id' => $item['sparepart_id'],
                     'qty' => $qty,
                     'unit_price' => $unitPrice,
                     'subtotal' => $subtotal,
                 ]);
 
-                Sparepart::whereKey($item['sparepart_id'])->increment('stock', $qty);
+                if ($status === 'received') {
+                    $sparepart = Sparepart::whereKey($item['sparepart_id'])
+                        ->lockForUpdate()
+                        ->firstOrFail();
 
-                $totalAmount += $subtotal;
+                    $sparepart->increment('stock', $qty);
+
+                    if ($sparepart->price === null) {
+                        $sparepart->update(['price' => $unitPrice]);
+                    }
+                }
             }
 
-            $purchase->update([
-                'total_amount' => round($totalAmount, 2),
-            ]);
+            $purchase->update(['total_amount' => round($totalAmount, 2)]);
 
             return $purchase;
         });
 
         return redirect()
             ->route('inventory.purchases.show', $purchase)
-            ->with('success', 'Restock PO berhasil disimpan dan stok sparepart sudah bertambah.');
+            ->with('success', 'Transaksi restock PO berhasil disimpan.');
     }
 
     public function show(PartPurchase $purchase): View

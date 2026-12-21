@@ -7,4 +7,5 @@ Route::get('/', function () {
 });
 
 require __DIR__ . '/customer.php';
+require __DIR__ . '/inventory.php';
 require __DIR__ . '/work-order.php';
