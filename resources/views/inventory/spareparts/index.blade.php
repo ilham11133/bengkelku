@@ -6,6 +6,7 @@
     <h1>Daftar Sparepart</h1>
     <p>Stok kritis (≤ min stok): <strong>{{ $lowStockCount }}</strong> item</p>
     <a class="btn" href="{{ route('inventory.spareparts.create') }}">+ Tambah Sparepart</a>
+    <a class="btn" href="{{ route('inventory.spareparts.export') }}">Export Excel</a>
 
     <table>
         <thead>
