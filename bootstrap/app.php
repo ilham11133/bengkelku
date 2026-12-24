@@ -13,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function () {
-            Route::middleware('web')->group(base_path('routes/inventory.php'));
+            if (file_exists(base_path('routes/inventory.php'))) {
+                Route::middleware('web')->group(base_path('routes/inventory.php'));
+            }
 
             if (file_exists(base_path('routes/workorder.php'))) {
                 Route::middleware('web')->group(base_path('routes/workorder.php'));
