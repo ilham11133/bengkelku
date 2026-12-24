@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\Vehicle;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -34,16 +35,21 @@ class VehicleController extends Controller
         return view('vehicles.create', compact('customers'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
+        $this->normalizePlateNumber($request);
+
         $validated = $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
-            'plate_number' => ['required', 'string', 'max:30', 'unique:vehicles,plate_number'],
+            'plate_number' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('vehicles', 'plate_number'),
+            ],
             'brand_model' => ['required', 'string', 'max:255'],
             'year' => ['required', 'integer', 'min:1950', 'max:' . (date('Y') + 1)],
         ]);
-
-        $validated['plate_number'] = strtoupper(trim($validated['plate_number']));
 
         Vehicle::create($validated);
 
@@ -64,8 +70,10 @@ class VehicleController extends Controller
         return view('vehicles.edit', compact('vehicle', 'customers'));
     }
 
-    public function update(Request $request, Vehicle $vehicle)
+    public function update(Request $request, Vehicle $vehicle): RedirectResponse
     {
+        $this->normalizePlateNumber($request);
+
         $validated = $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
             'plate_number' => [
@@ -78,8 +86,6 @@ class VehicleController extends Controller
             'year' => ['required', 'integer', 'min:1950', 'max:' . (date('Y') + 1)],
         ]);
 
-        $validated['plate_number'] = strtoupper(trim($validated['plate_number']));
-
         $vehicle->update($validated);
 
         return redirect()
@@ -87,12 +93,21 @@ class VehicleController extends Controller
             ->with('success', 'Data kendaraan berhasil diperbarui.');
     }
 
-    public function destroy(Vehicle $vehicle)
+    public function destroy(Vehicle $vehicle): RedirectResponse
     {
         $vehicle->delete();
 
         return redirect()
             ->route('vehicles.index')
             ->with('success', 'Data kendaraan berhasil dihapus.');
+    }
+
+    private function normalizePlateNumber(Request $request): void
+    {
+        $plate = preg_replace('/\s+/', ' ', trim((string) $request->input('plate_number')));
+
+        $request->merge([
+            'plate_number' => strtoupper((string) $plate),
+        ]);
     }
 }

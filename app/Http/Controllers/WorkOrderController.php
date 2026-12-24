@@ -2,215 +2,279 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Mechanic;
+use App\Exports\ServiceFinanceReportExport;
+use App\Models\Customer;
 use App\Models\ServiceType;
 use App\Models\Sparepart;
+use App\Models\Vehicle;
 use App\Models\WorkOrder;
+use App\Models\WorkOrderItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use InvalidArgumentException;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class WorkOrderController extends Controller
 {
-    private const ALLOWED_TRANSITIONS = [
-        'antri' => ['dikerjakan'],
-        'dikerjakan' => ['selesai'],
-        'selesai' => ['dibayar'],
-        'dibayar' => [],
+    private const STATUSES = [
+        'pending',
+        'in_progress',
+        'done',
+        'cancelled',
     ];
 
-    public function queue(Request $request): View
+    public function index(Request $request): View
     {
-        $query = WorkOrder::with(['mechanic'])
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
-            ->latest();
+        $query = WorkOrder::with(['customer', 'vehicle', 'serviceType'])->latest();
 
-        $spareparts = Schema::hasTable('spareparts')
-            ? Sparepart::orderBy('name')->get()
-            : collect();
+        if ($request->filled('status') && in_array($request->string('status')->toString(), self::STATUSES, true)) {
+            $query->where('status', $request->string('status')->toString());
+        }
 
-        return view('work-orders.queue', [
-            'workOrders' => $query->paginate(15)->withQueryString(),
-            'mechanics' => Mechanic::orderBy('name')->get(),
-            'spareparts' => $spareparts,
+        $workOrders = $query->paginate(15)->withQueryString();
+
+        return view('work-orders.index', [
+            'workOrders' => $workOrders,
+            'statuses' => self::STATUSES,
         ]);
     }
 
-    public function show(WorkOrder $workOrder): View
+    public function export(Request $request): BinaryFileResponse
     {
-        $workOrder->load(['mechanic', 'services', 'parts']);
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date'   => ['nullable', 'date', 'after_or_equal:start_date'],
+            'status'     => ['nullable', 'in:' . implode(',', self::STATUSES)],
+        ]);
 
-        $spareparts = Schema::hasTable('spareparts')
-            ? Sparepart::orderBy('name')->get()
-            : collect();
+        $status = $validated['status'] ?? null;
+        $startDate = $validated['start_date'] ?? null;
+        $endDate = $validated['end_date'] ?? null;
 
-        return view('work-orders.show', [
-            'workOrder' => $workOrder,
+        $filename = 'laporan-servis-keuangan-' . now()->format('Y-m-d_His') . '.xlsx';
+
+        return Excel::download(
+            new ServiceFinanceReportExport(
+                status: $status,
+                startDate: $startDate,
+                endDate: $endDate,
+            ),
+            $filename
+        );
+    }
+
+    public function create(): View
+    {
+        return view('work-orders.create', [
+            'customers' => Customer::orderBy('name')->get(),
+            'vehicles' => Vehicle::with('customer')->orderBy('plate_number')->get(),
             'serviceTypes' => ServiceType::orderBy('name')->get(),
-            'spareparts' => $spareparts,
-            'mechanics' => Mechanic::orderBy('name')->get(),
+            'statuses' => self::STATUSES,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'customer_id' => ['required', 'integer'],
-            'vehicle_id' => ['required', 'integer'],
-            'mechanic_id' => ['nullable', 'exists:mechanics,id'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            'customer_id' => ['required', 'exists:customers,id'],
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'service_type_id' => ['nullable', 'exists:service_types,id'],
+            'status' => ['nullable', 'in:pending,in_progress,done,cancelled'],
+            'complaint' => ['nullable', 'string'],
+            'service_fee' => ['nullable', 'integer', 'min:0'],
+            'parts_total' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        $serviceFee = (int) ($validated['service_fee'] ?? 0);
+        $partsTotal = (int) ($validated['parts_total'] ?? 0);
+        $status = $validated['status'] ?? 'pending';
 
         $workOrder = WorkOrder::create([
-            'code' => 'WO-'.now()->format('Ymd').'-'.Str::upper(Str::random(4)),
+            'code' => $this->generateCode(),
             'customer_id' => $validated['customer_id'],
             'vehicle_id' => $validated['vehicle_id'],
-            'mechanic_id' => $validated['mechanic_id'] ?? null,
-            'status' => 'antri',
-            'service_subtotal' => 0,
-            'parts_subtotal' => 0,
-            'total_amount' => 0,
-            'mechanic_commission' => 0,
-            'notes' => $validated['notes'] ?? null,
+            'service_type_id' => $validated['service_type_id'] ?? null,
+            'status' => $status,
+            'complaint' => $validated['complaint'] ?? null,
+            'service_fee' => $serviceFee,
+            'parts_total' => $partsTotal,
+            'grand_total' => $serviceFee + $partsTotal,
+            'started_at' => $status === 'in_progress' ? now() : null,
+            'completed_at' => $status === 'done' ? now() : null,
         ]);
 
-        return redirect()->route('work-orders.show', $workOrder)
-            ->with('success', 'Work Order berhasil dibuat dengan status antri.');
+        return redirect()
+            ->route('work-orders.show', $workOrder)
+            ->with('success', 'Work order berhasil dibuat.');
     }
 
-    public function addService(Request $request, WorkOrder $workOrder): RedirectResponse
+    public function show(WorkOrder $workOrder): View
     {
-        $this->ensureEditable($workOrder);
+        $workOrder->load(['customer', 'vehicle', 'serviceType', 'items.sparepart']);
 
+        return view('work-orders.show', [
+            'workOrder' => $workOrder,
+            'statuses' => self::STATUSES,
+            'spareparts' => Sparepart::orderBy('name')->get(),
+        ]);
+    }
+
+    public function edit(WorkOrder $workOrder): View
+    {
+        return view('work-orders.edit', [
+            'workOrder' => $workOrder,
+            'customers' => Customer::orderBy('name')->get(),
+            'vehicles' => Vehicle::with('customer')->orderBy('plate_number')->get(),
+            'serviceTypes' => ServiceType::orderBy('name')->get(),
+            'statuses' => self::STATUSES,
+        ]);
+    }
+
+    public function update(Request $request, WorkOrder $workOrder): RedirectResponse
+    {
         $validated = $request->validate([
-            'service_type_id' => ['required', 'exists:service_types,id'],
-            'qty' => ['required', 'integer', 'min:1'],
+            'customer_id' => ['required', 'exists:customers,id'],
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'service_type_id' => ['nullable', 'exists:service_types,id'],
+            'status' => ['required', 'in:pending,in_progress,done,cancelled'],
+            'complaint' => ['nullable', 'string'],
+            'service_fee' => ['required', 'integer', 'min:0'],
+            'parts_total' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        DB::transaction(function () use ($workOrder, $validated) {
-            $service = ServiceType::findOrFail($validated['service_type_id']);
-            $price = $service->price ?? $service->tariff ?? 0;
-            $subtotal = $price * $validated['qty'];
+        $serviceFee = (int) $validated['service_fee'];
+        $newStatus = $validated['status'];
 
-            $workOrder->services()->create([
-                'service_type_id' => $service->id,
-                'qty' => $validated['qty'],
-                'price' => $price,
-                'subtotal' => $subtotal,
-            ]);
+        $startedAt = $workOrder->started_at;
+        $completedAt = $workOrder->completed_at;
 
-            $this->recalculateTotals($workOrder);
-        });
-
-        return back()->with('success', 'Jasa berhasil ditambahkan ke Work Order.');
-    }
-
-    public function addPart(Request $request, WorkOrder $workOrder): RedirectResponse
-    {
-        $this->ensureEditable($workOrder);
-
-        if (! Schema::hasTable('spareparts')) {
-            return back()->withErrors([
-                'sparepart_id' => 'Tabel spareparts belum tersedia. Jalankan migrasi inventory terlebih dahulu.',
-            ]);
+        if ($newStatus === 'in_progress' && ! $startedAt) {
+            $startedAt = now();
         }
 
+        if ($newStatus === 'done') {
+            $startedAt ??= now();
+            $completedAt ??= now();
+        } elseif ($workOrder->status === 'done' && $newStatus !== 'done') {
+            $completedAt = null;
+        }
+
+        DB::transaction(function () use ($request, $workOrder, $validated, $serviceFee, $newStatus, $startedAt, $completedAt) {
+            $partsTotal = $workOrder->items()->exists()
+                ? (int) $workOrder->items()->sum('subtotal')
+                : (int) ($validated['parts_total'] ?? $workOrder->parts_total);
+
+            $workOrder->update([
+                'customer_id' => $validated['customer_id'],
+                'vehicle_id' => $validated['vehicle_id'],
+                'service_type_id' => $validated['service_type_id'] ?? null,
+                'status' => $newStatus,
+                'complaint' => $validated['complaint'] ?? null,
+                'service_fee' => $serviceFee,
+                'parts_total' => $partsTotal,
+                'grand_total' => $serviceFee + $partsTotal,
+                'started_at' => $startedAt,
+                'completed_at' => $completedAt,
+            ]);
+        });
+
+        return redirect()
+            ->route('work-orders.show', $workOrder)
+            ->with('success', 'Work order berhasil diperbarui.');
+    }
+
+    public function destroy(WorkOrder $workOrder): RedirectResponse
+    {
+        DB::transaction(function () use ($workOrder) {
+            $workOrder->load('items');
+
+            foreach ($workOrder->items as $item) {
+                $sparepart = Sparepart::lockForUpdate()->find($item->sparepart_id);
+                if ($sparepart) {
+                    $sparepart->increment('stock', $item->qty);
+                }
+            }
+
+            $workOrder->delete();
+        });
+
+        return redirect()
+            ->route('work-orders.index')
+            ->with('success', 'Work order berhasil dihapus.');
+    }
+
+    public function storeItem(Request $request, WorkOrder $workOrder): RedirectResponse
+    {
         $validated = $request->validate([
             'sparepart_id' => ['required', 'exists:spareparts,id'],
             'qty' => ['required', 'integer', 'min:1'],
         ]);
 
-        try {
-            DB::transaction(function () use ($workOrder, $validated) {
-                $part = Sparepart::lockForUpdate()->findOrFail($validated['sparepart_id']);
+        DB::transaction(function () use ($workOrder, $validated) {
+            $sparepart = Sparepart::lockForUpdate()->findOrFail($validated['sparepart_id']);
+            $qty = (int) $validated['qty'];
 
-                if ($part->stock < $validated['qty']) {
-                    throw new InvalidArgumentException('Stok sparepart tidak mencukupi.');
-                }
-
-                $part->decrement('stock', $validated['qty']);
-
-                $price = $part->sell_price ?? $part->price ?? 0;
-                $subtotal = $price * $validated['qty'];
-
-                $workOrder->parts()->create([
-                    'sparepart_id' => $part->id,
-                    'qty' => $validated['qty'],
-                    'price' => $price,
-                    'subtotal' => $subtotal,
+            if ($sparepart->stock < $qty) {
+                throw ValidationException::withMessages([
+                    'qty' => "Stok {$sparepart->name} tidak mencukupi (tersisa {$sparepart->stock}).",
                 ]);
+            }
 
-                $this->recalculateTotals($workOrder);
-            });
-        } catch (InvalidArgumentException $e) {
-            return back()->withErrors(['sparepart_id' => $e->getMessage()]);
-        }
+            $unitPrice = (int) ($sparepart->sell_price ?? $sparepart->price ?? 0);
 
-        return back()->with('success', 'Sparepart berhasil ditambahkan dan stok diperbarui.');
-    }
-
-    public function updateStatus(Request $request, WorkOrder $workOrder): RedirectResponse
-    {
-        $validated = $request->validate([
-            'status' => ['required', 'in:antri,dikerjakan,selesai,dibayar'],
-            'mechanic_id' => ['nullable', 'exists:mechanics,id'],
-        ]);
-
-        $targetStatus = $validated['status'];
-        $allowed = self::ALLOWED_TRANSITIONS[$workOrder->status] ?? [];
-
-        if (! in_array($targetStatus, $allowed, true)) {
-            return back()->withErrors([
-                'status' => "Transisi status dari {$workOrder->status} ke {$targetStatus} tidak diizinkan.",
+            WorkOrderItem::create([
+                'work_order_id' => $workOrder->id,
+                'sparepart_id' => $sparepart->id,
+                'qty' => $qty,
+                'unit_price' => $unitPrice,
+                'subtotal' => $unitPrice * $qty,
             ]);
-        }
 
-        DB::transaction(function () use ($workOrder, $validated, $targetStatus) {
-            if (! empty($validated['mechanic_id'])) {
-                $workOrder->mechanic_id = $validated['mechanic_id'];
-            }
-
+            $sparepart->decrement('stock', $qty);
             $this->recalculateTotals($workOrder);
-            $workOrder->status = $targetStatus;
-
-            if ($targetStatus === 'dibayar') {
-                $workOrder->paid_at = now();
-                $workOrder->next_service_date = now()->addMonths(2)->toDateString();
-            }
-
-            $workOrder->save();
         });
 
-        return back()->with('success', "Status Work Order diubah menjadi {$targetStatus}.");
+        return back()->with('success', 'Sparepart berhasil ditambahkan ke work order.');
     }
 
-    private function ensureEditable(WorkOrder $workOrder): void
+    public function destroyItem(WorkOrder $workOrder, WorkOrderItem $item): RedirectResponse
     {
-        if ($workOrder->status === 'dibayar') {
-            abort(422, 'Work Order yang sudah dibayar tidak dapat diubah.');
-        }
+        abort_unless($item->work_order_id === $workOrder->id, 404);
+
+        DB::transaction(function () use ($workOrder, $item) {
+            $sparepart = Sparepart::lockForUpdate()->find($item->sparepart_id);
+            if ($sparepart) {
+                $sparepart->increment('stock', $item->qty);
+            }
+
+            $item->delete();
+            $this->recalculateTotals($workOrder);
+        });
+
+        return back()->with('success', 'Sparepart dihapus dan stok dikembalikan.');
     }
 
     private function recalculateTotals(WorkOrder $workOrder): void
     {
-        $workOrder->loadMissing(['services', 'parts', 'mechanic']);
-
-        $serviceSubtotal = (float) $workOrder->services->sum('subtotal');
-        $partsSubtotal = (float) $workOrder->parts->sum('subtotal');
-        $totalAmount = $serviceSubtotal + $partsSubtotal;
-
-        $rate = (float) ($workOrder->mechanic->commission_rate ?? 0);
-        $commission = round($serviceSubtotal * ($rate / 100), 2);
+        $partsTotal = (int) $workOrder->items()->sum('subtotal');
+        $grandTotal = (int) $workOrder->service_fee + $partsTotal;
 
         $workOrder->update([
-            'service_subtotal' => $serviceSubtotal,
-            'parts_subtotal' => $partsSubtotal,
-            'total_amount' => $totalAmount,
-            'mechanic_commission' => $commission,
+            'parts_total' => $partsTotal,
+            'grand_total' => $grandTotal,
         ]);
+    }
+
+    private function generateCode(): string
+    {
+        do {
+            $code = 'WO-' . now()->format('Ymd') . '-' . Str::upper(Str::random(4));
+        } while (WorkOrder::where('code', $code)->exists());
+
+        return $code;
     }
 }

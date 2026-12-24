@@ -17,3 +17,4 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 require __DIR__ . '/customer.php';
+require __DIR__ . '/work-order.php';
