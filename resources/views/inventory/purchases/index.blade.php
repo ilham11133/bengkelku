@@ -1,4 +1,4 @@
-﻿@extends('inventory.layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Restock PO')
 
@@ -16,9 +16,9 @@
         <ul class="mb-0 mt-1">
             @foreach ($criticalParts as $part)
                 <li>
-                    {{ $part->name }} ({{ $part->code }}) — Stok: <strong>{{ $part->stock }}</strong> / Min: {{ $part->min_stock }}
+                    {{ $part->name }} ({{ $part->code }}) &mdash; Stok: <strong>{{ $part->stock }}</strong> / Min: {{ $part->min_stock }}
                     @if ($part->supplier)
-                        — Supplier: {{ $part->supplier->name }}
+                        &mdash; Supplier: {{ $part->supplier->name }}
                     @endif
                 </li>
             @endforeach
