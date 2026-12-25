@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h4 class="mb-0">Data Customer</h4>
+  <h4 class="fw-bold mb-0">Data Customer</h4>
   <a href="{{ route('customers.create') }}" class="btn btn-primary">
     <i class="bx bx-plus me-1"></i> Tambah Customer
   </a>
@@ -24,9 +24,9 @@
       </div>
     </form>
 
-    <div class="table-responsive">
+    <div class="table-responsive text-nowrap">
       <table class="table table-hover align-middle">
-        <thead>
+        <thead class="table-light">
           <tr>
             <th>#</th>
             <th>Nama</th>

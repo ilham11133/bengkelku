@@ -4,8 +4,8 @@
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h4 class="mb-0">Detail Customer</h4>
-  <div>
+  <h4 class="fw-bold mb-0">Detail Customer</h4>
+  <div class="d-flex gap-2">
     <a href="{{ route('customers.edit', $customer) }}" class="btn btn-warning">Edit</a>
     <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">Kembali</a>
   </div>
@@ -24,9 +24,9 @@
     <h5 class="mb-0">Daftar Kendaraan</h5>
     <a href="{{ route('vehicles.create') }}" class="btn btn-sm btn-primary">+ Tambah Kendaraan</a>
   </div>
-  <div class="card-body">
-    <table class="table table-sm">
-      <thead>
+  <div class="table-responsive text-nowrap">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
         <tr>
           <th>Plat Nomor</th>
           <th>Merek / Model</th>
@@ -42,7 +42,7 @@
           </tr>
         @empty
           <tr>
-            <td colspan="3" class="text-muted">Belum ada kendaraan terdaftar.</td>
+            <td colspan="3" class="text-center text-muted py-4">Belum ada kendaraan terdaftar.</td>
           </tr>
         @endforelse
       </tbody>
