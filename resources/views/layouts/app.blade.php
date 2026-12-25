@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="csrf-token" content="{{ csrf_token() }}" />
   <title>@yield('title', 'BengkelKu')</title>
 
   <link rel="stylesheet" href="{{ asset('assets/vendor/fonts/iconify-icons.css') }}" />
@@ -29,14 +28,14 @@
         <div class="menu-inner-shadow"></div>
 
         <ul class="menu-inner py-1">
-          <li class="menu-item {{ request()->is('/') || request()->routeIs('dashboard') ? 'active' : '' }}">
-            <a href="{{ \Illuminate\Support\Facades\Route::has('dashboard') ? route('dashboard') : url('/') }}" class="menu-link">
+          <li class="menu-item">
+            <a href="{{ url('/') }}" class="menu-link">
               <i class="menu-icon tf-icons bx bx-home-circle"></i>
               <div>Dashboard</div>
             </a>
           </li>
 
-          @includeIf('layouts.partials.menu-ilham')
+          @include('layouts.partials.menu-ilham')
           @includeIf('layouts.partials.menu-syakir')
           @includeIf('layouts.partials.menu-hezkia')
         </ul>
@@ -48,24 +47,6 @@
             @if(session('success'))
               <div class="alert alert-success alert-dismissible fade show" role="alert">
                 {{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-              </div>
-            @endif
-
-            @if(session('error'))
-              <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                {{ session('error') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-              </div>
-            @endif
-
-            @if($errors->any())
-              <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <ul class="mb-0">
-                  @foreach($errors->all() as$error)
-                    <li>{{ $error }}</li>
-                  @endforeach
-                </ul>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
               </div>
             @endif

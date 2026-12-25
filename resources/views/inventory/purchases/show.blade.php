@@ -1,4 +1,4 @@
-@extends('layouts.app')
+﻿@extends('inventory.layouts.app')
 
 @section('title', 'Detail PO: ' . $purchase->po_number)
 
