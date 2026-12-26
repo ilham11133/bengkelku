@@ -1,14 +1,23 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ServiceHistoryController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return Auth::check()
-        ? redirect()->route('customers.index') // ganti ke route('dashboard') jika nanti sudah ada
-        : redirect()->route('login');
+    if (! Auth::check()) {
+        return redirect()->route('login');
+    }
+
+    $role = Auth::user()?->role;
+
+    if (in_array($role, ['admin', 'mekanik'], true)) {
+        return redirect()->route('dashboard');
+    }
+
+    return redirect()->route('service-history.index');
 });
 
 Route::middleware('guest')->group(function () {
@@ -21,8 +30,13 @@ Route::middleware('auth')->group(function () {
 
     // Riwayat Servis
     Route::get('/service-history', [ServiceHistoryController::class, 'index'])->name('service-history.index');
-    Route::get('/service-history/{id}', [ServiceHistoryController::class, 'show'])->name('service-history.show');
+    Route::get('/service-history/{vehicle}', [ServiceHistoryController::class, 'show'])->name('service-history.show');
+});
+
+Route::middleware(['auth', 'role:admin,mekanik'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 });
 
 require __DIR__ . '/customer.php';
+require __DIR__ . '/inventory.php';
 require __DIR__ . '/work-order.php';

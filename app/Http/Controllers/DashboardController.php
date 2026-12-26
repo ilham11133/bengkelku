@@ -18,24 +18,32 @@ class DashboardController extends Controller
 
         $startDate = $validated['start_date'] ?? null;
         $endDate = $validated['end_date'] ?? null;
+        $role = $request->user()?->role ?? '';
+        $isAdmin = $role === 'admin';
 
         $queueQuery = WorkOrder::query()
             ->when($startDate, fn ($q) => $q->whereDate('created_at', '>=', $startDate))
             ->when($endDate, fn ($q) => $q->whereDate('created_at', '<=', $endDate));
 
         $statusCounts = [
-            'antri' => (clone $queueQuery)->where('status', 'antri')->count(),
-            'dikerjakan' => (clone $queueQuery)->where('status', 'dikerjakan')->count(),
-            'selesai' => (clone $queueQuery)->where('status', 'selesai')->count(),
-            'dibayar' => (clone $queueQuery)->where('status', 'dibayar')->count(),
+            'antri' => (clone $queueQuery)->whereIn('status', ['antri', 'pending'])->count(),
+            'dikerjakan' => (clone $queueQuery)->whereIn('status', ['dikerjakan', 'in_progress'])->count(),
+            'selesai' => (clone $queueQuery)->whereIn('status', ['selesai', 'done'])->count(),
+            'dibayar' => (clone $queueQuery)->whereIn('status', ['dibayar', 'paid'])->count(),
         ];
 
         $hasPaidAt = Schema::hasColumn('work_orders', 'paid_at');
+        $dateCol = $hasPaidAt ? 'paid_at' : 'created_at';
 
         $paidQuery = WorkOrder::query()
-            ->where('status', 'dibayar')
-            ->when($hasPaidAt && $startDate, fn ($q) => $q->whereDate('paid_at', '>=', $startDate))
-            ->when($hasPaidAt && $endDate, fn ($q) => $q->whereDate('paid_at', '<=', $endDate));
+            ->whereIn('status', ['dibayar', 'paid'])
+            ->when($startDate, fn ($q) => $q->whereDate($dateCol, '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->whereDate($dateCol, '<=', $endDate));
+
+        $commissionQuery = WorkOrder::query()
+            ->whereIn('status', ['selesai', 'done', 'dibayar', 'paid'])
+            ->when($startDate, fn ($q) => $q->whereDate($dateCol, '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->whereDate($dateCol, '<=', $endDate));
 
         $revenueColumn = $this->firstExistingColumn('work_orders', [
             'total_amount',
@@ -50,12 +58,21 @@ class DashboardController extends Controller
             'commission',
         ]);
 
+        $paidRevenue = ($isAdmin && $revenueColumn)
+            ? (float) (clone $paidQuery)->sum($revenueColumn)
+            : 0.0;
+
+        $totalCommission = $commissionColumn
+            ? (float) (clone $commissionQuery)->sum($commissionColumn)
+            : 0.0;
+
         return view('dashboard.index', [
             'startDate' => $startDate,
             'endDate' => $endDate,
             'statusCounts' => $statusCounts,
-            'paidRevenue' => $revenueColumn ? (float) (clone $paidQuery)->sum($revenueColumn) : 0.0,
-            'totalCommission' => $commissionColumn ? (float) (clone $paidQuery)->sum($commissionColumn) : 0.0,
+            'paidRevenue' => $paidRevenue,
+            'totalCommission' => $totalCommission,
+            'isAdmin' => $isAdmin,
         ]);
     }
 

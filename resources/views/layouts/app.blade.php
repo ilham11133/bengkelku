@@ -10,7 +10,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
-  <title>@yield('title', 'Dashboard') - BengkelKu</title>
+  <title>@yield('title', 'Dashboard') - MechDesk</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,13 +27,20 @@
   @stack('styles')
 </head>
 <body>
+  @php
+    $currentRole = auth()->user()->role ?? null;
+    $brandUrl = $currentRole === 'customer' && Route::has('service-history.index')
+      ? route('service-history.index')
+      : (Route::has('dashboard') ? route('dashboard') : url('/'));
+  @endphp
+
   <div class="layout-wrapper layout-content-navbar">
     <div class="layout-container">
       <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
         <div class="app-brand demo px-4 py-3">
-          <a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}" class="app-brand-link gap-2">
-            <span class="badge bg-primary fs-6 px-2 py-1">BK</span>
-            <span class="app-brand-text demo menu-text fw-bold ms-1">BengkelKu</span>
+          <a href="{{ $brandUrl }}" class="app-brand-link gap-2">
+            <span class="badge bg-primary fs-6 px-2 py-1">MD</span>
+            <span class="app-brand-text demo menu-text fw-bold ms-1">MechDesk</span>
           </a>
           <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto d-block d-xl-none">
             <i class="bx bx-chevron-left bx-sm align-middle"></i>
@@ -62,7 +69,12 @@
 
             <div class="d-flex align-items-center gap-3">
               @auth
-                <span class="text-muted small d-none d-sm-inline">{{ auth()->user()->name ?? auth()->user()->email }}</span>
+                <span class="text-muted small d-none d-sm-inline">
+                  {{ auth()->user()->name ?? auth()->user()->email }}
+                  @if ($currentRole)
+                    <span class="badge bg-label-secondary ms-1 text-capitalize">{{ $currentRole }}</span>
+                  @endif
+                </span>
                 <form action="{{ route('logout') }}" method="POST" class="m-0">
                   @csrf
                   <button type="submit" class="btn btn-sm btn-outline-danger">
@@ -101,7 +113,7 @@
 
           <footer class="content-footer footer bg-footer-theme">
             <div class="container-xxl py-3">
-              <div class="text-muted small">© {{ date('Y') }} BengkelKu</div>
+              <div class="text-muted small">© {{ date('Y') }} MechDesk</div>
             </div>
           </footer>
 

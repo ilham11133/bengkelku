@@ -10,7 +10,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
-  <title>Login - BengkelKu</title>
+  <title>Login - MechDesk</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,12 +34,12 @@
           <div class="card-body">
             <div class="app-brand justify-content-center mb-6">
               <a href="{{ url('/') }}" class="app-brand-link gap-2">
-                <span class="badge bg-primary fs-5 px-3 py-2">BK</span>
-                <span class="app-brand-text demo text-heading fw-bold fs-4">BengkelKu</span>
+                <span class="badge bg-primary fs-5 px-3 py-2">MD</span>
+                <span class="app-brand-text demo text-heading fw-bold fs-4">MechDesk</span>
               </a>
             </div>
 
-            <h4 class="mb-1">Selamat datang di BengkelKu</h4>
+            <h4 class="mb-1">Selamat datang di MechDesk</h4>
             <p class="mb-6 text-muted">Masuk ke panel operasional &amp; work order</p>
 
             @if ($errors->any())
@@ -86,8 +86,8 @@
 
             <div class="d-flex justify-content-center gap-2 flex-wrap">
               <button type="button" class="btn btn-outline-primary btn-sm" onclick="fillLogin('admin@bengkelku.test', 'password123')">Admin</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="fillLogin('mekanik@bengkelku.test', 'password123')">Mekanik</button>
-                <button type="button" class="btn btn-outline-info btn-sm" onclick="fillLogin('customer@bengkelku.test', 'password123')">Customer</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" onclick="fillLogin('mekanik@bengkelku.test', 'password123')">Mekanik</button>
+              <button type="button" class="btn btn-outline-info btn-sm" onclick="fillLogin('customer@bengkelku.test', 'password123')">Customer</button>
             </div>
           </div>
         </div>

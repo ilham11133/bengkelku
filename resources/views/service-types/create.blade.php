@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Tambah Jenis Jasa Servis - BengkelKu')
+@section('title', 'Tambah Jenis Jasa Servis - MechDesk')
 
 @section('content')
 <h4 class="mb-4">Tambah Jenis Jasa Servis</h4>
