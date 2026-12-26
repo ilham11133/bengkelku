@@ -13,6 +13,7 @@ class PartPurchase extends Model
 
     protected $fillable = [
         'supplier_id',
+        'user_id',
         'po_number',
         'purchase_date',
         'total_amount',

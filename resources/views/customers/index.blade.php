@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Data Customer - BengkelKu')
+@section('title', 'Data Customer - MechDesk')
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h4 class="mb-0">Data Customer</h4>
+  <h4 class="fw-bold mb-0">Data Customer</h4>
   <a href="{{ route('customers.create') }}" class="btn btn-primary">
     <i class="bx bx-plus me-1"></i> Tambah Customer
   </a>
@@ -14,19 +14,19 @@
   <div class="card-body">
     <form method="GET" action="{{ route('customers.index') }}" class="row g-2 mb-3">
       <div class="col-md-5">
-        <input type="text" name="q" value="{{ $search }}" class="form-control" placeholder="Cari nama, no HP, atau alamat...">
+        <input type="text" name="q" value="{{ $search ?? request('q') }}" class="form-control" placeholder="Cari nama, no HP, atau alamat...">
       </div>
       <div class="col-auto">
         <button class="btn btn-outline-primary" type="submit">Cari</button>
-        @if($search)
+        @if(!empty($search ?? request('q')))
           <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">Reset</a>
         @endif
       </div>
     </form>
 
-    <div class="table-responsive">
+    <div class="table-responsive text-nowrap">
       <table class="table table-hover align-middle">
-        <thead>
+        <thead class="table-light">
           <tr>
             <th>#</th>
             <th>Nama</th>

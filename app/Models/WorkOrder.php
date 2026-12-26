@@ -9,18 +9,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class WorkOrder extends Model
 {
     protected $fillable = [
-        'code',
-        'customer_id',
-        'vehicle_id',
-        'service_type_id',
-        'status',
-        'complaint',
-        'service_fee',
-        'parts_total',
-        'grand_total',
-        'started_at',
-        'completed_at',
+    'code',
+    'customer_id',
+    'vehicle_id',
+    'service_type_id',
+    'status',
+    'complaint',
+    'service_fee',
+    'parts_total',
+    'grand_total',
+    'mechanic_commission',
+    'started_at',
+    'completed_at',
     ];
+
 
     protected function casts(): array
     {

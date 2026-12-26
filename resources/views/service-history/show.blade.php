@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Riwayat ' . $vehicle->plate_number . ' - BengkelKu')
+@section('title', 'Riwayat ' . $vehicle->plate_number . ' - MechDesk')
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">

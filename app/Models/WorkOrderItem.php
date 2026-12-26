@@ -24,9 +24,4 @@ class WorkOrderItem extends Model
     {
         return $this->belongsTo(Sparepart::class);
     }
-    
-    public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
-{
-    return $this->hasMany(WorkOrderItem::class);
-}
 }
